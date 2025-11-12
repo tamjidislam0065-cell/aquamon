@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Alerts - Aquamon</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f0f6ff;
+      margin: 0;
+      padding: 0;
+    }
+
+    header {
+      background-color: #f44336;
+      color: white;
+      text-align: center;
+      padding: 15px;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .container {
+      max-width: 700px;
+      margin: 30px auto;
+      background: white;
+      padding: 25px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    h2 {
+      text-align: center;
+      color: #f44336;
+      margin-bottom: 20px;
+    }
+
+    .alert {
+      padding: 15px;
+      border-radius: 6px;
+      margin-bottom: 15px;
+      color: white;
+      font-weight: bold;
+      animation: fadeIn 0.3s ease-in-out;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .temperature {
+      background-color: #f44336;
+    }
+
+    .pH {
+      background-color: #ff9800;
+    }
+
+    .timestamp {
+      font-size: 13px;
+      color: #fbe9e7;
+      margin-top: 5px;
+    }
+
+    .back {
+      display: block;
+      text-align: center;
+      margin-top: 20px;
+      color: #2196f3;
+      text-decoration: none;
+      font-weight: bold;
+    }
+
+    .back:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <header>⚠️ Pond Alerts</header>
+  <div class="container">
+    <h2 id="pondTitle">Loading alerts...</h2>
+    <div id="alertList"></div>
+    <a href="index.html" class="back">← Back to Dashboard</a>
+  </div>
+
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const deviceId = urlParams.get('deviceId');
+
+    async function loadAlerts() {
+      if (!deviceId) {
+        document.getElementById('pondTitle').innerText = 'No device selected.';
+        return;
+      }
+
+      document.getElementById('pondTitle').innerText = `Alerts for ${deviceId}`;
+
+      try {
+        // ✅ Use correct backend port
+        const res = await fetch(`http://localhost:5500/api/alerts/${deviceId}`);
+
+        if (!res.ok) {
+          throw new Error(`Server responded with status ${res.status}`);
+        }
+
+        const data = await res.json();
+        const alertList = document.getElementById('alertList');
+        alertList.innerHTML = '';
+
+        if (!Array.isArray(data) || data.length === 0) {
+          alertList.innerHTML = '<p style="text-align:center; color:#555;">No alerts found for this pond.</p>';
+          return;
+        }
+
+        data.forEach(alert => {
+          const div = document.createElement('div');
+          div.className = `alert ${alert.type}`;
+          div.innerHTML = `
+            ${alert.message}
+            <div class="timestamp">${new Date(alert.timestamp).toLocaleString()}</div>
+          `;
+          alertList.appendChild(div);
+        });
+
+      } catch (err) {
+        console.error('Error loading alerts:', err);
+        alert('Could not load alerts. Make sure the backend is running on port 5500.');
+      }
+    }
+
+    loadAlerts();
+  </script>
+</body>
+</html>

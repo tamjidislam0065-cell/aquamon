@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pond Details - Aquamon</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #f0f6ff;
+      margin: 0;
+      padding: 0;
+    }
+
+    header {
+      background-color: #2196f3;
+      color: white;
+      text-align: center;
+      padding: 15px;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .container {
+      max-width: 700px;
+      margin: 30px auto;
+      background: white;
+      padding: 25px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    .sensor {
+      margin: 15px 0;
+      padding: 15px;
+      border-radius: 8px;
+      color: white;
+      font-size: 18px;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .green { background-color: #4caf50; }
+    .orange { background-color: #ff9800; }
+    .red { background-color: #f44336; }
+
+    h3 {
+      text-align: center;
+      color: #1976d2;
+      margin-top: 25px;
+    }
+
+    canvas {
+      display: block;
+      margin: 10px auto 25px auto;
+      width: 100%;
+      max-width: 600px;
+    }
+
+    .back {
+      display: block;
+      text-align: center;
+      margin-top: 20px;
+      color: #2196f3;
+      text-decoration: none;
+    }
+
+    .back:hover { text-decoration: underline; }
+  </style>
+
+  <!-- ✅ Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+  <header>🌊 Pond Details</header>
+  <div class="container">
+    <h2 id="pondName">Loading...</h2>
+    <p id="pondInfo"></p>
+
+    <div id="temperature" class="sensor">Temperature: -- °C</div>
+    <div id="ph" class="sensor">pH Level: --</div>
+    <div id="turbidity" class="sensor">Turbidity: -- NTU</div>
+
+    <h3>📈 Live Sensor Graphs</h3>
+    <canvas id="tempChart"></canvas>
+    <canvas id="phChart"></canvas>
+    <canvas id="turbChart"></canvas>
+
+    <a href="index.html" class="back">← Back to Dashboard</a>
+    <a id="alertLink" href="#" class="back" style="color:#f44336;">⚠️ View Alerts</a>
+  </div>
+
+  <script>
+    const API_BASE = "http://localhost:5500/api"; // ✅ All API requests use this base
+    const urlParams = new URLSearchParams(window.location.search);
+    const pondId = urlParams.get("id");
+    let deviceId = "";
+
+    // --- Chart.js Variables ---
+    let tempChart, phChart, turbChart;
+    let labels = [], tempData = [], phData = [], turbData = [];
+
+    // ✅ Load Pond Details
+    async function loadPondDetails() {
+      const token = localStorage.getItem("token");
+      if (!token) {
+        alert("You must log in first.");
+        window.location.href = "login.html";
+        return;
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/ponds`, {
+          headers: { Authorization: token }
+        });
+
+        if (!res.ok) throw new Error("Failed to load ponds");
+        const ponds = await res.json();
+        const pond = ponds.find(p => p._id === pondId);
+
+        if (!pond) {
+          document.getElementById("pondName").innerText = "Pond not found";
+          return;
+        }
+
+        document.getElementById("pondName").innerText = pond.pondName;
+        document.getElementById("pondInfo").innerHTML = `
+          <strong>Location:</strong> ${pond.location}<br>
+          <strong>Size:</strong> ${pond.size}<br>
+          <strong>Device ID:</strong> ${pond.deviceId}
+        `;
+        deviceId = pond.deviceId;
+
+        // ✅ Dynamic alert link
+        document.getElementById("alertLink").href = `alerts.html?deviceId=${pond.deviceId}`;
+
+        setupCharts();
+        loadSensorData();
+        setInterval(loadSensorData, 5000); // Auto-refresh every 5 seconds
+      } catch (err) {
+        console.error("Error loading pond details:", err);
+        alert("Could not connect to server. Make sure backend is running on port 5500.");
+      }
+    }
+
+    // ✅ Load Sensor Data
+    async function loadSensorData() {
+      if (!deviceId) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/sensors/latest/${deviceId}`);
+        if (!res.ok) throw new Error("Failed to fetch sensor data");
+
+        const data = await res.json();
+        if (!data || !data.temperature) return;
+
+        const temp = data.temperature;
+        const ph = data.pH;
+        const turbidity = data.turbidity;
+
+        updateSensorDisplay(temp, ph, turbidity);
+        updateCharts(temp, ph, turbidity);
+      } catch (err) {
+        console.error("Error loading sensor data:", err);
+      }
+    }
+
+    // ✅ Update sensor UI
+    function updateSensorDisplay(temp, ph, turbidity) {
+      const tempDiv = document.getElementById("temperature");
+      const phDiv = document.getElementById("ph");
+      const turbDiv = document.getElementById("turbidity");
+
+      // Temperature alert & color
+      if (temp <= 25) tempDiv.className = "sensor green";
+      else if (temp <= 29) tempDiv.className = "sensor orange";
+      else {
+        tempDiv.className = "sensor red";
+        showNotification("⚠️ High Temperature Alert", `Temperature is ${temp}°C in ${deviceId}`);
+      }
+      tempDiv.innerText = `Temperature: ${temp} °C`;
+
+      // pH alert & color
+      if (ph >= 6.5 && ph <= 8.0) phDiv.className = "sensor green";
+      else {
+        phDiv.className = "sensor red";
+        showNotification("⚠️ pH Alert", `pH level ${ph} is outside the safe range (6.5–8.0)`);
+      }
+      phDiv.innerText = `pH Level: ${ph}`;
+
+      // Turbidity display
+      turbDiv.innerText = `Turbidity: ${turbidity} NTU`;
+    }
+
+    // ✅ Chart Setup
+    function setupCharts() {
+      const ctxTemp = document.getElementById("tempChart").getContext("2d");
+      const ctxPh = document.getElementById("phChart").getContext("2d");
+      const ctxTurb = document.getElementById("turbChart").getContext("2d");
+
+      tempChart = createChart(ctxTemp, "Temperature (°C)", tempData, "rgba(244, 67, 54, 0.9)", "rgba(244, 67, 54, 0.1)");
+      phChart = createChart(ctxPh, "pH Level", phData, "rgba(33, 150, 243, 0.9)", "rgba(33, 150, 243, 0.1)");
+      turbChart = createChart(ctxTurb, "Turbidity (NTU)", turbData, "rgba(255, 152, 0, 0.9)", "rgba(255, 152, 0, 0.1)");
+    }
+
+    // ✅ Create reusable chart
+    function createChart(ctx, label, dataArr, borderColor, bgColor) {
+      return new Chart(ctx, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            label,
+            data: dataArr,
+            borderWidth: 2,
+            borderColor,
+            backgroundColor: bgColor,
+            tension: 0.3,
+            fill: true,
+            pointRadius: 3
+          }]
+        },
+        options: { scales: { y: { beginAtZero: false } } }
+      });
+    }
+
+    // ✅ Update Chart Data
+    function updateCharts(temp, ph, turb) {
+      const now = new Date().toLocaleTimeString();
+
+      labels.push(now);
+      tempData.push(temp);
+      phData.push(ph);
+      turbData.push(turb);
+
+      if (labels.length > 20) {
+        labels.shift();
+        tempData.shift();
+        phData.shift();
+        turbData.shift();
+      }
+
+      tempChart.update();
+      phChart.update();
+      turbChart.update();
+    }
+
+    // ✅ Browser Notifications
+    function showNotification(title, message) {
+      if (Notification.permission === "granted") {
+        new Notification(title, { body: message, icon: "https://cdn-icons-png.flaticon.com/512/3075/3075977.png" });
+      } else if (Notification.permission !== "denied") {
+        Notification.requestPermission().then(permission => {
+          if (permission === "granted") {
+            new Notification(title, { body: message, icon: "https://cdn-icons-png.flaticon.com/512/3075/3075977.png" });
+          }
+        });
+      }
+    }
+
+    // ✅ Initialize
+    loadPondDetails();
+  </script>
+</body>
+</html>

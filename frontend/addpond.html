@@ -24,7 +24,7 @@
     h2 {
       text-align: center;
       color: #2196f3;
-      margin-bottom: 15px;
+      margin-bottom: 20px;
     }
     input {
       width: 100%;
@@ -48,13 +48,14 @@
       background-color: #1976d2;
     }
     .back {
-      display: block;
       text-align: center;
-      margin-top: 12px;
-      text-decoration: none;
-      color: #2196f3;
+      margin-top: 10px;
     }
-    .back:hover {
+    a {
+      color: #2196f3;
+      text-decoration: none;
+    }
+    a:hover {
       text-decoration: underline;
     }
   </style>
@@ -64,37 +65,40 @@
     <h2>Add New Pond</h2>
     <input type="text" id="pondName" placeholder="Pond Name" required />
     <input type="text" id="location" placeholder="Location" required />
-    <input type="text" id="size" placeholder="Size (e.g., 40m²)" required />
-    <input type="text" id="deviceId" placeholder="Device ID (e.g., ESP001)" required />
+    <input type="text" id="size" placeholder="Size (e.g. 20x30 ft)" required />
+    <input type="text" id="deviceId" placeholder="Device ID" required />
     <button onclick="addPond()">Add Pond</button>
-    <a class="back" href="index.html">← Back to Dashboard</a>
+    <div class="back">
+      <a href="index.html">← Back to Dashboard</a>
+    </div>
   </div>
 
   <script>
-    async function addPond() {
-      const token = localStorage.getItem('token');
-      if (!token) {
-        alert('You must be logged in first.');
-        window.location.href = 'login.html';
-        return;
-      }
+    const API = "https://aquamon-v1.onrender.com";
+    const token = localStorage.getItem("token");
 
-      const pondName = document.getElementById('pondName').value.trim();
-      const location = document.getElementById('location').value.trim();
-      const size = document.getElementById('size').value.trim();
-      const deviceId = document.getElementById('deviceId').value.trim();
+    if (!token) {
+      alert("Please login first.");
+      window.location.href = "login.html";
+    }
+
+    async function addPond() {
+      const pondName = document.getElementById("pondName").value;
+      const location = document.getElementById("location").value;
+      const size = document.getElementById("size").value;
+      const deviceId = document.getElementById("deviceId").value;
 
       if (!pondName || !location || !size || !deviceId) {
-        alert('Please fill in all fields.');
+        alert("Please fill all fields.");
         return;
       }
 
       try {
-        const res = await fetch('http://localhost:5500/api/ponds/add', {
-          method: 'POST',
+        const res = await fetch(`${API}/api/ponds/add`, {
+          method: "POST",
           headers: {
-            'Content-Type': 'application/json',
-            'Authorization': token
+            "Content-Type": "application/json",
+            "Authorization": token
           },
           body: JSON.stringify({ pondName, location, size, deviceId })
         });
@@ -102,14 +106,14 @@
         const data = await res.json();
 
         if (res.ok) {
-          alert(data.message || '✅ Pond added successfully!');
-          window.location.href = 'index.html';
+          alert(data.message || "Pond added successfully!");
+          window.location.href = "index.html";
         } else {
-          alert(data.error || '❌ Failed to add pond.');
+          alert(data.error || "Failed to add pond.");
         }
       } catch (err) {
-        console.error('Error:', err);
-        alert('Could not connect to server. Make sure the backend is running on port 5500.');
+        console.error("Add pond error:", err);
+        alert("Could not connect to server.");
       }
     }
   </script>

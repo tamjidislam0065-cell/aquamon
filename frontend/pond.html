@@ -1,266 +1,602 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Pond Details - Aquamon</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Pond Details — Aquamon</title>
+
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      background-color: #f0f6ff;
-      margin: 0;
-      padding: 0;
+    :root{
+      --bg:#f0f6ff;
+      --primary:#1976d2;
+      --card:#ffffff;
+      --glass-shadow: rgba(15,40,80,0.12);
+      --gauge-size: 180px; /* base size for gauges */
     }
 
-    header {
-      background-color: #2196f3;
-      color: white;
-      text-align: center;
-      padding: 15px;
-      font-size: 20px;
-      font-weight: bold;
+    html,body{height:100%;margin:0;font-family:Inter, "Segoe UI", Roboto, Arial, sans-serif;background:var(--bg);color:#123;}
+
+    header{
+      background:linear-gradient(180deg,var(--primary),#0f63a8);
+      color:#fff;
+      padding:12px 18px;
+      display:flex;
+      align-items:center;
+      gap:12px;
+      box-shadow:0 4px 18px rgba(0,0,0,0.12);
+    }
+    header h1{margin:0;font-size:18px;font-weight:600;letter-spacing:0.2px}
+
+    /* page layout */
+    .wrap{max-width:1000px;margin:22px auto;padding:0 16px;}
+    .top{
+      display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;
+    }
+    .top .info{display:flex;gap:12px;align-items:center}
+    .btn{background:#fff;border-radius:8px;padding:8px 12px;color:var(--primary);border:none;cursor:pointer;box-shadow:0 2px 8px var(--glass-shadow);font-weight:600}
+    .btn.secondary{background:#fff6f6;color:#d32f2f}
+
+    .card{
+      background:var(--card);
+      border-radius:12px;
+      padding:18px;
+      box-shadow:0 8px 28px rgba(19,38,70,0.06);
     }
 
-    .container {
-      max-width: 700px;
-      margin: 30px auto;
-      background: white;
-      padding: 25px;
-      border-radius: 10px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    /* gauge area */
+    .gauges{
+      display:flex;
+      gap:18px;
+      justify-content:space-between;
+      align-items:stretch;
+      flex-wrap:wrap;
     }
 
-    .sensor {
-      margin: 15px 0;
-      padding: 15px;
-      border-radius: 8px;
-      color: white;
-      font-size: 18px;
-      font-weight: bold;
-      text-align: center;
+    .gauge-card{
+      flex:1 1 0;
+      min-width:220px;
+      max-width:330px;
+      background:linear-gradient(180deg, rgba(255,255,255,0.9), rgba(250,250,255,0.96));
+      border-radius:12px;
+      padding:14px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      gap:12px;
+      box-shadow:0 6px 20px rgba(8,20,40,0.06);
+      position:relative;
     }
 
-    .green { background-color: #4caf50; }
-    .orange { background-color: #ff9800; }
-    .red { background-color: #f44336; }
+    .gauge-title{font-weight:700;color:#0f4f86}
+    .gauge-sub{font-size:13px;color:#446;color: #4b4b4b;opacity:0.8}
 
-    h3 {
-      text-align: center;
-      color: #1976d2;
-      margin-top: 25px;
+    /* the glossy circular gauge */
+    .gauge{
+      width: var(--gauge-size);
+      height: var(--gauge-size);
+      position:relative;
+      display:inline-block;
+      --fill:50%; /* JS will update */
+      --wave-color: #4caf50;
     }
 
-    canvas {
-      display: block;
-      margin: 10px auto 25px auto;
-      width: 100%;
-      max-width: 600px;
+    /* outer glossy ring */
+    .gauge .ring{
+      position:absolute;inset:0;border-radius:50%;
+      background:
+        radial-gradient(120% 100% at 30% 20%, rgba(255,255,255,0.7), rgba(255,255,255,0) 25%),
+        linear-gradient(180deg, rgba(255,255,255,0.06), rgba(0,0,0,0.02));
+      box-shadow: inset 0 6px 12px rgba(255,255,255,0.08), 0 6px 20px rgba(6,20,50,0.06);
+      display:flex;align-items:center;justify-content:center;
+      z-index:3;
     }
 
-    .back {
-      display: block;
-      text-align: center;
-      margin-top: 20px;
-      color: #2196f3;
-      text-decoration: none;
+    /* inner viewport where wave sits */
+    .gauge .viewport{
+      width:84%;
+      height:84%;
+      border-radius:50%;
+      background:linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+      overflow:hidden;
+      position:relative;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      z-index:2;
+      box-shadow: inset 0 -12px 20px rgba(0,0,0,0.06);
     }
 
-    .back:hover { text-decoration: underline; }
+    /* The wave group (two waves for parallax) */
+    .wave-wrap{
+      position:absolute;
+      left:0;right:0;top:0;bottom:0;
+      transform:translateY(calc(var(--wave-y,50%) - 50%));
+      transition:transform 600ms ease-out;
+      /* clip to circle via border-radius on viewport parent */
+    }
+
+    .wave{
+      position:absolute;
+      left:-50%;
+      right:-50%;
+      height:200%;
+      width:200%;
+      top:0;
+      background-repeat:repeat-x;
+      background-size: 1600px 200px;
+      opacity:0.95;
+      filter: blur(0.2px) saturate(1.05);
+    }
+
+    /* two waves: front & back. They move horizontally with CSS animation */
+    .wave.back{opacity:0.7;mix-blend-mode:screen;animation:moveWaveBack 6s linear infinite}
+    .wave.front{animation:moveWaveFront 4s linear infinite}
+
+    @keyframes moveWaveFront {
+      from{transform:translateX(0)}
+      to{transform:translateX(-50%) }
+    }
+    @keyframes moveWaveBack {
+      from{transform:translateX(0)}
+      to{transform:translateX(-25%) }
+    }
+
+    /* wave shapes use SVG dataURI for smoother shape */
+    /* We'll set wave color with inline style --wave-color on .gauge element */
+    .wave.front { background-image: url("data:image/svg+xml;utf8,\
+      <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 200'>\
+        <path fill='CURRENT' d='M0 100 C150 120 250 60 400 90 C550 130 650 30 800 80 C950 130 1050 60 1200 100 L1200 200 L0 200 Z'/>\
+      </svg>"); background-size:1200px 200px; }
+    .wave.back  { background-image: url("data:image/svg+xml;utf8,\
+      <svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 200'>\
+        <path fill='CURRENT' d='M0 120 C200 90 300 160 450 140 C600 120 700 170 850 130 C1000 90 1100 160 1200 120 L1200 200 L0 200 Z'/>\
+      </svg>"); background-size:1200px 200px; }
+
+    /* we'll replace 'CURRENT' in runtime with encoded color values */
+
+    /* center label inside gauge */
+    .gauge .value{
+      position:absolute;z-index:6;text-align:center;
+      font-weight:700;
+      color:rgba(255,255,255,0.98);
+      text-shadow:0 2px 6px rgba(0,0,0,0.25);
+      pointer-events:none;
+    }
+    .gauge .value .num{font-size:24px;line-height:1}
+    .gauge .value .unit{font-size:12px;opacity:0.9}
+
+    /* bottom label */
+    .gauge-note{font-size:13px;color:#334;opacity:0.85;text-align:center}
+
+    /* responsive small screens: stack & shrink */
+    @media (max-width:820px){
+      :root{--gauge-size:150px}
+      .gauges{flex-direction:row;flex-wrap:wrap;justify-content:center}
+      .gauge-card{min-width:150px;max-width:260px}
+    }
+    @media (max-width:480px){
+      :root{--gauge-size:130px}
+      .gauges{gap:12px}
+      .gauge-card{width:100%;flex:1 1 100%}
+    }
+
+    /* status dot for color legend */
+    .legend{display:flex;gap:10px;align-items:center;margin-top:8px}
+    .dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+    .legend small{color:#556;font-size:12px}
+
+    /* small helper style for error message */
+    .msg{padding:12px;background:#fff3cd;border-radius:8px;border:1px solid #ffe8a1;color:#6a4a00}
   </style>
-
-  <!-- ✅ Chart.js CDN -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-
 <body>
-  <header>🌊 Pond Details</header>
-  <div class="container">
-    <h2 id="pondName">Loading...</h2>
-    <p id="pondInfo"></p>
+  <header>
+    <h1>🌊 Aquamon — Pond Details (Water-Wave Gauges)</h1>
+  </header>
 
-    <div id="temperature" class="sensor">Temperature: -- °C</div>
-    <div id="ph" class="sensor">pH Level: --</div>
-    <div id="turbidity" class="sensor">Turbidity: -- NTU</div>
+  <main class="wrap">
+    <div class="top">
+      <div class="info">
+        <div style="font-weight:700">Pond Viewer</div>
+        <div style="color:#446">• Live gauges: Temperature · pH · Turbidity</div>
+      </div>
+      <div>
+        <button class="btn" onclick="window.location.href='index.html'">← Back</button>
+      </div>
+    </div>
 
-    <h3>📈 Live Sensor Graphs</h3>
-    <canvas id="tempChart"></canvas>
-    <canvas id="phChart"></canvas>
-    <canvas id="turbChart"></canvas>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <div>
+          <h2 id="pondName" style="margin:0">Loading pond...</h2>
+          <div id="pondInfo" style="color:#556;font-size:13px;margin-top:6px">—</div>
+        </div>
+        <div style="text-align:right">
+          <div id="updatedAt" style="color:#556;font-size:13px;margin-bottom:6px">Last: —</div>
+          <div class="legend">
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="dot" style="background:#4caf50"></span><small>Good</small>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="dot" style="background:#ff9800"></span><small>Warning</small>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center">
+              <span class="dot" style="background:#f44336"></span><small>Critical</small>
+            </div>
+          </div>
+        </div>
+      </div>
 
-    <a href="index.html" class="back">← Back to Dashboard</a>
-    <a id="alertLink" href="#" class="back" style="color:#f44336;">⚠️ View Alerts</a>
-  </div>
+      <hr style="margin:14px 0;border:none;border-top:1px solid #eef2fb" />
+
+      <!-- Gauges row -->
+      <div class="gauges" id="gauges">
+        <!-- Temperature Gauge -->
+        <div class="gauge-card">
+          <div class="gauge-title">Temperature</div>
+          <div class="gauge-sub">Comfort range: 20–29 °C</div>
+
+          <div class="gauge" id="gTemp" data-type="temperature" aria-hidden="true">
+            <div class="ring"></div>
+            <div class="viewport">
+              <div class="wave-wrap" id="wTemp">
+                <div class="wave back" id="wTempBack"></div>
+                <div class="wave front" id="wTempFront"></div>
+              </div>
+            </div>
+            <div class="value" id="vTemp"><div class="num">--</div><div class="unit">°C</div></div>
+          </div>
+
+          <div class="gauge-note">Temperature color zones: <small>20–24 green · 25–29 orange · ≥30 red</small></div>
+        </div>
+
+        <!-- pH Gauge -->
+        <div class="gauge-card">
+          <div class="gauge-title">pH Level</div>
+          <div class="gauge-sub">Healthy range approx: 6–8</div>
+
+          <div class="gauge" id="gPH" data-type="ph" aria-hidden="true">
+            <div class="ring"></div>
+            <div class="viewport">
+              <div class="wave-wrap" id="wPh">
+                <div class="wave back" id="wPhBack"></div>
+                <div class="wave front" id="wPhFront"></div>
+              </div>
+            </div>
+            <div class="value" id="vPh"><div class="num">--</div><div class="unit">pH</div></div>
+          </div>
+
+          <div class="gauge-note">pH color zones: <small>6.0–7.0 green · 7.1–7.8 orange · ≥7.9 red</small></div>
+        </div>
+
+        <!-- Turbidity Gauge -->
+        <div class="gauge-card">
+          <div class="gauge-title">Turbidity</div>
+          <div class="gauge-sub">Lower turbidity is worse (low = red)</div>
+
+          <div class="gauge" id="gTurb" data-type="turbidity" aria-hidden="true">
+            <div class="ring"></div>
+            <div class="viewport">
+              <div class="wave-wrap" id="wTurb">
+                <div class="wave back" id="wTurbBack"></div>
+                <div class="wave front" id="wTurbFront"></div>
+              </div>
+            </div>
+            <div class="value" id="vTurb"><div class="num">--</div><div class="unit">NTU</div></div>
+          </div>
+
+          <div class="gauge-note">Turbidity zones (example): <small>≤10 red · 11–50 orange · &gt;50 green</small></div>
+        </div>
+      </div>
+
+      <div id="alertsBox" style="margin-top:14px"></div>
+    </div>
+  </main>
 
   <script>
-    const API_BASE = "http://localhost:5500/api"; // ✅ All API requests use this base
-    const urlParams = new URLSearchParams(window.location.search);
-    const pondId = urlParams.get("id");
-    let deviceId = "";
+    /**************************************************************************
+     * CONFIG
+     *
+     * - API: base URL of your backend (change to localhost or deployed URL)
+     * - POLL_INTERVAL: ms between live fetches
+     **************************************************************************/
+    const API = (function(){
+      // If you are testing locally change to http://localhost:5500
+      // If deployed keep your deployed URL (example on Render)
+      return location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+        ? 'http://localhost:5500'
+        : 'https://aquamon-v1.onrender.com';
+    })();
 
-    // --- Chart.js Variables ---
-    let tempChart, phChart, turbChart;
-    let labels = [], tempData = [], phData = [], turbData = [];
+    const POLL_INTERVAL = 5000;
 
-    // ✅ Load Pond Details
-    async function loadPondDetails() {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        alert("You must log in first.");
-        window.location.href = "login.html";
-        return;
+    /**************************************************************************
+     * Utilities
+     **************************************************************************/
+    function safeText(el, text){ if(el) el.textContent = text; }
+
+    function nowStr(d = new Date()){ return d.toLocaleString(); }
+
+    // color helpers
+    function rgbToEncoded(rgb){ // "rgb(r,g,b)" -> encoded for dataURI
+      return encodeURIComponent(rgb);
+    }
+
+    function colorForTemperature(temp){
+      // temp numeric expected
+      if (temp >= 30) return '#f44336'; // red
+      if (temp >= 25) return '#ff9800'; // orange
+      if (temp >= 20) return '#4caf50'; // green
+      return '#ff9800'; // slightly cool temps appear as warning (but you can tweak)
+    }
+
+    function colorForPH(ph){
+      if (ph >= 7.9) return '#f44336';
+      if (ph >= 7.1) return '#ff9800';
+      if (ph >= 6.0) return '#4caf50';
+      // below 6 treat as red (acidic)
+      return '#f44336';
+    }
+
+    function colorForTurbidity(t){
+      // user requested: lower = red, medium = orange, high = green
+      // thresholds are example: <=10 red, 11-50 orange, >50 green
+      if (t > 50) return '#4caf50';
+      if (t > 10) return '#ff9800';
+      return '#f44336';
+    }
+
+    /**************************************************************************
+     * Wave helper - replaces 'CURRENT' in SVG dataURI with proper color
+     *
+     * We set background-image inline on the wave elements using the dataURI
+     * pattern defined in CSS but replace 'CURRENT' placeholder with encoded color.
+     **************************************************************************/
+    function setWaveColor(waveEl, color){
+      if(!waveEl) return;
+      // pick the current CSS background-image template, replace CURRENT
+      // We'll build small SVG paths directly so it's robust
+      const pathFront = "<path fill='"+color+"' d='M0 100 C150 120 250 60 400 90 C550 130 650 30 800 80 C950 130 1050 60 1200 100 L1200 200 L0 200 Z'/>",
+            svgFront = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 200'>"+pathFront+"</svg>",
+            dataFront = "url(\"data:image/svg+xml;utf8," + encodeURIComponent(svgFront) + "\")";
+
+      const pathBack = "<path fill='"+color+"' d='M0 120 C200 90 300 160 450 140 C600 120 700 170 850 130 C1000 90 1100 160 1200 120 L1200 200 L0 200 Z'/>",
+            svgBack = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 200'>"+pathBack+"</svg>",
+            dataBack = "url(\"data:image/svg+xml;utf8," + encodeURIComponent(svgBack) + "\")";
+
+      // waveEl can be front or back; pick correct shape by id naming
+      if(waveEl.id && waveEl.id.toLowerCase().includes('front')){
+        waveEl.style.backgroundImage = dataFront;
+      } else {
+        waveEl.style.backgroundImage = dataBack;
+      }
+      // set size to match CSS assumptions
+      waveEl.style.backgroundSize = "1200px 200px";
+    }
+
+    /**************************************************************************
+     * Gauge update:
+     * - level: 0..100 percent (0 = empty, 100 = full)
+     * - value: numeric to display
+     * - colorHex: string like '#4caf50'
+     **************************************************************************/
+    function updateGauge(gaugeId, levelPercent, value, colorHex, unitText){
+      const g = document.getElementById(gaugeId);
+      if(!g) return;
+      const waveWrap = g.querySelector('.wave-wrap');
+      const front = g.querySelector('.wave.front');
+      const back  = g.querySelector('.wave.back');
+      const vEl = g.querySelector('.value .num');
+
+      // set numeric text
+      if(vEl) vEl.textContent = (value === null || value === undefined) ? '--' : value;
+
+      // set color for waves using dataURI
+      setWaveColor(front, colorHex);
+      setWaveColor(back, colorHex);
+
+      // compute wave vertical position:
+      // CSS transform uses translateY(calc(var(--wave-y) - 50%))
+      // We'll set a custom property on the wave-wrap element via transform.
+      // However simpler: set style.transform to translateY( ... )
+      // levelPercent=100 -> fully filled -> translateY(0%)
+      // levelPercent=0 -> empty -> translateY(100%)
+      // we want the water top to be at (100 - levelPercent)%
+      const topPercent = 100 - Math.max(0, Math.min(100, levelPercent));
+      waveWrap.style.transform = `translateY(calc(${topPercent}% - 50%))`;
+
+      // additionally adjust opacity & small scale for visual
+      front.style.opacity = 0.95;
+      back.style.opacity = 0.7;
+
+      // set ring tint by applying subtle shadow or overlay color:
+      // we'll set a CSS variable on gauge for potential future use
+      g.style.setProperty('--wave-color', colorHex);
+    }
+
+    /**************************************************************************
+     * Mapping of sensor values to percent fill for gauges:
+     * - Temperature: map range 10–40 °C to 0–100%
+     * - pH: map range 0–14 to 0–100%
+     * - Turbidity: map range 0–200 NTU to 0–100% (you can tweak later)
+     *
+     * These mapping choices are arbitrary but reasonable. Adjust if needed.
+     **************************************************************************/
+    function mapTempToPercent(t){
+      if (t === null || t === undefined || isNaN(t)) return 0;
+      const min = 10, max = 40;
+      return Math.round(100 * ( (t - min) / (max - min) ));
+    }
+    function mapPHToPercent(ph){
+      if (ph === null || ph === undefined || isNaN(ph)) return 0;
+      const min = 0, max = 14;
+      return Math.round(100 * ( (ph - min) / (max - min) ));
+    }
+    function mapTurbToPercent(t){
+      if (t === null || t === undefined || isNaN(t)) return 0;
+      const min = 0, max = 200;
+      return Math.round(100 * ( (t - min) / (max - min) ));
+    }
+
+    /**************************************************************************
+     * Fetch pond info & deviceId:
+     * We try multiple strategies:
+     *  - if URL contains ?id= or ?pondId= we use that (pond _id)
+     *  - if localStorage.deviceId exists we use it
+     *  - otherwise show error
+     **************************************************************************/
+    function getUrlParam(name){
+      const u = new URL(location.href);
+      return u.searchParams.get(name);
+    }
+
+    let currentDeviceId = '';
+    let currentPondId = getUrlParam('id') || getUrlParam('pondId') || null;
+
+    async function resolvePondAndDevice(){
+      // if deviceId stored in localStorage (from dashboard quick view), prefer it
+      const storedDevice = localStorage.getItem('deviceId');
+      if(storedDevice){
+        currentDeviceId = storedDevice;
       }
 
-      try {
-        const res = await fetch(`${API_BASE}/ponds`, {
-          headers: { Authorization: token }
-        });
-
-        if (!res.ok) throw new Error("Failed to load ponds");
-        const ponds = await res.json();
-        const pond = ponds.find(p => p._id === pondId);
-
-        if (!pond) {
-          document.getElementById("pondName").innerText = "Pond not found";
+      if(currentPondId && !currentDeviceId){
+        // fetch all ponds (protected route) and find pond by _id
+        const token = localStorage.getItem('token');
+        if(!token){
+          alert('Please login first.');
+          location.href = 'login.html';
           return;
         }
-
-        document.getElementById("pondName").innerText = pond.pondName;
-        document.getElementById("pondInfo").innerHTML = `
-          <strong>Location:</strong> ${pond.location}<br>
-          <strong>Size:</strong> ${pond.size}<br>
-          <strong>Device ID:</strong> ${pond.deviceId}
-        `;
-        deviceId = pond.deviceId;
-
-        // ✅ Dynamic alert link
-        document.getElementById("alertLink").href = `alerts.html?deviceId=${pond.deviceId}`;
-
-        setupCharts();
-        loadSensorData();
-        setInterval(loadSensorData, 5000); // Auto-refresh every 5 seconds
-      } catch (err) {
-        console.error("Error loading pond details:", err);
-        alert("Could not connect to server. Make sure backend is running on port 5500.");
-      }
-    }
-
-    // ✅ Load Sensor Data
-    async function loadSensorData() {
-      if (!deviceId) return;
-
-      try {
-        const res = await fetch(`${API_BASE}/sensors/latest/${deviceId}`);
-        if (!res.ok) throw new Error("Failed to fetch sensor data");
-
-        const data = await res.json();
-        if (!data || !data.temperature) return;
-
-        const temp = data.temperature;
-        const ph = data.pH;
-        const turbidity = data.turbidity;
-
-        updateSensorDisplay(temp, ph, turbidity);
-        updateCharts(temp, ph, turbidity);
-      } catch (err) {
-        console.error("Error loading sensor data:", err);
-      }
-    }
-
-    // ✅ Update sensor UI
-    function updateSensorDisplay(temp, ph, turbidity) {
-      const tempDiv = document.getElementById("temperature");
-      const phDiv = document.getElementById("ph");
-      const turbDiv = document.getElementById("turbidity");
-
-      // Temperature alert & color
-      if (temp <= 25) tempDiv.className = "sensor green";
-      else if (temp <= 29) tempDiv.className = "sensor orange";
-      else {
-        tempDiv.className = "sensor red";
-        showNotification("⚠️ High Temperature Alert", `Temperature is ${temp}°C in ${deviceId}`);
-      }
-      tempDiv.innerText = `Temperature: ${temp} °C`;
-
-      // pH alert & color
-      if (ph >= 6.5 && ph <= 8.0) phDiv.className = "sensor green";
-      else {
-        phDiv.className = "sensor red";
-        showNotification("⚠️ pH Alert", `pH level ${ph} is outside the safe range (6.5–8.0)`);
-      }
-      phDiv.innerText = `pH Level: ${ph}`;
-
-      // Turbidity display
-      turbDiv.innerText = `Turbidity: ${turbidity} NTU`;
-    }
-
-    // ✅ Chart Setup
-    function setupCharts() {
-      const ctxTemp = document.getElementById("tempChart").getContext("2d");
-      const ctxPh = document.getElementById("phChart").getContext("2d");
-      const ctxTurb = document.getElementById("turbChart").getContext("2d");
-
-      tempChart = createChart(ctxTemp, "Temperature (°C)", tempData, "rgba(244, 67, 54, 0.9)", "rgba(244, 67, 54, 0.1)");
-      phChart = createChart(ctxPh, "pH Level", phData, "rgba(33, 150, 243, 0.9)", "rgba(33, 150, 243, 0.1)");
-      turbChart = createChart(ctxTurb, "Turbidity (NTU)", turbData, "rgba(255, 152, 0, 0.9)", "rgba(255, 152, 0, 0.1)");
-    }
-
-    // ✅ Create reusable chart
-    function createChart(ctx, label, dataArr, borderColor, bgColor) {
-      return new Chart(ctx, {
-        type: "line",
-        data: {
-          labels,
-          datasets: [{
-            label,
-            data: dataArr,
-            borderWidth: 2,
-            borderColor,
-            backgroundColor: bgColor,
-            tension: 0.3,
-            fill: true,
-            pointRadius: 3
-          }]
-        },
-        options: { scales: { y: { beginAtZero: false } } }
-      });
-    }
-
-    // ✅ Update Chart Data
-    function updateCharts(temp, ph, turb) {
-      const now = new Date().toLocaleTimeString();
-
-      labels.push(now);
-      tempData.push(temp);
-      phData.push(ph);
-      turbData.push(turb);
-
-      if (labels.length > 20) {
-        labels.shift();
-        tempData.shift();
-        phData.shift();
-        turbData.shift();
-      }
-
-      tempChart.update();
-      phChart.update();
-      turbChart.update();
-    }
-
-    // ✅ Browser Notifications
-    function showNotification(title, message) {
-      if (Notification.permission === "granted") {
-        new Notification(title, { body: message, icon: "https://cdn-icons-png.flaticon.com/512/3075/3075977.png" });
-      } else if (Notification.permission !== "denied") {
-        Notification.requestPermission().then(permission => {
-          if (permission === "granted") {
-            new Notification(title, { body: message, icon: "https://cdn-icons-png.flaticon.com/512/3075/3075977.png" });
+        try{
+          const res = await fetch(`${API}/api/ponds`, { headers:{ 'Authorization': token }});
+          if(!res.ok) throw new Error('Failed to fetch ponds');
+          const ponds = await res.json();
+          const found = (ponds||[]).find(p => p._id === currentPondId);
+          if(found){
+            currentDeviceId = found.deviceId;
+            safeText(document.getElementById('pondName'), found.pondName);
+            safeText(document.getElementById('pondInfo'), `Location: ${found.location} · Size: ${found.size} · Device: ${found.deviceId}`);
+          } else {
+            safeText(document.getElementById('pondName'), 'Pond not found');
+            safeText(document.getElementById('pondInfo'), 'Make sure you clicked a pond belonging to your account.');
+            return;
           }
-        });
+        }catch(err){
+          console.error('resolvePond error', err);
+          safeText(document.getElementById('pondName'), 'Error loading pond');
+          safeText(document.getElementById('pondInfo'), 'Could not load pond list. Check server.');
+        }
+      } else if (currentDeviceId && !currentPondId){
+        safeText(document.getElementById('pondName'), `Device ${currentDeviceId}`);
+        safeText(document.getElementById('pondInfo'), `Device ID: ${currentDeviceId}`);
+      } else if (!currentDeviceId){
+        // nothing resolved
+        safeText(document.getElementById('pondName'), 'No pond/device selected');
+        safeText(document.getElementById('pondInfo'), 'Open from dashboard or add ?id=<POND_ID> in URL or set localStorage.deviceId');
       }
     }
 
-    // ✅ Initialize
-    loadPondDetails();
+    /**************************************************************************
+     * Alerts fetcher (optional): displays last few alerts if exist
+     **************************************************************************/
+    async function loadAlerts(deviceId){
+      if(!deviceId) return;
+      try{
+        const res = await fetch(`${API}/api/alerts/${encodeURIComponent(deviceId)}`);
+        if(!res.ok) return;
+        const alerts = await res.json();
+        const box = document.getElementById('alertsBox');
+        if(!alerts || alerts.length === 0){
+          box.innerHTML = '';
+          return;
+        }
+        // show up to 6 alerts
+        const html = alerts.slice(0,6).map(a => {
+          const ts = new Date(a.timestamp || Date.now()).toLocaleString();
+          return `<div style="margin-top:8px;padding:10px;border-radius:8px;background:#fff7f7;border:1px solid #ffd6d6;color:#7a2b2b">
+            <strong>${a.type.toUpperCase()}</strong> — ${a.message}<div style="font-size:12px;opacity:0.8;margin-top:6px">${ts}</div>
+          </div>`;
+        }).join('');
+        box.innerHTML = `<div style="margin-top:12px"><strong>Recent Alerts</strong>${html}</div>`;
+      }catch(err){
+        console.error('alerts load', err);
+      }
+    }
+
+    /**************************************************************************
+     * Live update loop
+     **************************************************************************/
+    let pollHandle = null;
+
+    async function fetchAndUpdate(){
+      if(!currentDeviceId) return;
+      try{
+        const res = await fetch(`${API}/api/sensors/latest/${encodeURIComponent(currentDeviceId)}`);
+        if(!res.ok){
+          console.error('sensor fetch HTTP',res.status);
+          return;
+        }
+        const data = await res.json();
+        if(!data || Object.keys(data).length===0) return;
+
+        // if your SensorData uses property names: temperature, pH, turbidity
+        const temp = (data.temperature !== undefined) ? Number(data.temperature) : null;
+        const ph   = (data.pH !== undefined) ? Number(data.pH) : (data.ph !== undefined ? Number(data.ph) : null);
+        const turb = (data.turbidity !== undefined) ? Number(data.turbidity) : null;
+
+        // compute percents
+        const pTemp = mapTempToPercent(temp);
+        const pPH   = mapPHToPercent(ph);
+        const pTurb = mapTurbToPercent(turb);
+
+        // color decisions by user-defined rules
+        const cTemp = colorForTemperature(temp);
+        const cPh   = colorForPH(ph);
+        const cTurb = colorForTurbidity(turb);
+
+        // update gauges
+        updateGauge('gTemp', pTemp, (temp===null? '--' : temp), cTemp, '°C');
+        updateGauge('gPH', pPH, (ph===null? '--' : ph), cPh, 'pH');
+        updateGauge('gTurb', pTurb, (turb===null? '--' : turb), cTurb, 'NTU');
+
+        // update timestamps
+        safeText(document.getElementById('updatedAt'), `Last: ${nowStr(new Date(data.timestamp || Date.now()))}`);
+
+        // load alerts
+        loadAlerts(currentDeviceId);
+
+      }catch(err){
+        console.error('fetchAndUpdate error', err);
+      }
+    }
+
+    /**************************************************************************
+     * Init: resolve pond/device then start polling
+     **************************************************************************/
+    async function init(){
+      // Prepare DOM defaults
+      safeText(document.getElementById('updatedAt'), 'Last: —');
+
+      await resolvePondAndDevice();
+
+      // run once now
+      fetchAndUpdate();
+
+      // schedule interval
+      pollHandle = setInterval(fetchAndUpdate, POLL_INTERVAL);
+    }
+
+    // call init on page load
+    init();
+
+    /**************************************************************************
+     * Small note for future tweaks:
+     * - To change API base use const API above.
+     * - To change turbidity thresholds, edit colorForTurbidity and mapTurbToPercent.
+     * - If your sensor property names differ (e.g., 'ph' instead of 'pH'), the code
+     *   checks common variants but adapt as needed.
+     **************************************************************************/
   </script>
 </body>
 </html>

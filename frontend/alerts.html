@@ -1,136 +1,54 @@
 <!DOCTYPE html>
-<html lang="en">
+<html>
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Alerts - Aquamon</title>
+  <meta charset="UTF-8">
+  <title>All Alerts</title>
   <style>
-    body {
-      font-family: Arial, sans-serif;
-      background-color: #f0f6ff;
-      margin: 0;
-      padding: 0;
-    }
-
-    header {
-      background-color: #f44336;
-      color: white;
-      text-align: center;
-      padding: 15px;
-      font-size: 20px;
-      font-weight: bold;
-    }
-
+    body { font-family: Arial; background: #f0f6ff; }
     .container {
       max-width: 700px;
-      margin: 30px auto;
+      margin: 40px auto;
       background: white;
-      padding: 25px;
+      padding: 20px;
       border-radius: 10px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
     }
-
-    h2 {
-      text-align: center;
-      color: #f44336;
-      margin-bottom: 20px;
-    }
-
+    h2 { color: #2196f3; text-align:center; }
     .alert {
-      padding: 15px;
+      background: #fff3cd;
+      border: 1px solid #ffeeba;
+      padding: 10px;
       border-radius: 6px;
-      margin-bottom: 15px;
-      color: white;
-      font-weight: bold;
-      animation: fadeIn 0.3s ease-in-out;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .temperature {
-      background-color: #f44336;
-    }
-
-    .pH {
-      background-color: #ff9800;
-    }
-
-    .timestamp {
-      font-size: 13px;
-      color: #fbe9e7;
-      margin-top: 5px;
-    }
-
-    .back {
-      display: block;
-      text-align: center;
-      margin-top: 20px;
-      color: #2196f3;
-      text-decoration: none;
-      font-weight: bold;
-    }
-
-    .back:hover {
-      text-decoration: underline;
+      margin: 5px 0;
     }
   </style>
 </head>
 <body>
-  <header>⚠️ Pond Alerts</header>
   <div class="container">
-    <h2 id="pondTitle">Loading alerts...</h2>
-    <div id="alertList"></div>
-    <a href="index.html" class="back">← Back to Dashboard</a>
+    <h2>All Alerts</h2>
+    <div id="alertList">Loading...</div>
   </div>
-
   <script>
-    const urlParams = new URLSearchParams(window.location.search);
-    const deviceId = urlParams.get('deviceId');
+    const API = "https://aquamon-v1.onrender.com";
+    const deviceId = localStorage.getItem("deviceId");
+    if (!deviceId) window.location.href = "index.html";
 
     async function loadAlerts() {
-      if (!deviceId) {
-        document.getElementById('pondTitle').innerText = 'No device selected.';
+      const res = await fetch(`${API}/api/alerts/${deviceId}`);
+      const alerts = await res.json();
+      const list = document.getElementById("alertList");
+      list.innerHTML = "";
+      if (alerts.length === 0) {
+        list.innerHTML = "<p>No alerts found.</p>";
         return;
       }
-
-      document.getElementById('pondTitle').innerText = `Alerts for ${deviceId}`;
-
-      try {
-        // ✅ Use correct backend port
-        const res = await fetch(`http://localhost:5500/api/alerts/${deviceId}`);
-
-        if (!res.ok) {
-          throw new Error(`Server responded with status ${res.status}`);
-        }
-
-        const data = await res.json();
-        const alertList = document.getElementById('alertList');
-        alertList.innerHTML = '';
-
-        if (!Array.isArray(data) || data.length === 0) {
-          alertList.innerHTML = '<p style="text-align:center; color:#555;">No alerts found for this pond.</p>';
-          return;
-        }
-
-        data.forEach(alert => {
-          const div = document.createElement('div');
-          div.className = `alert ${alert.type}`;
-          div.innerHTML = `
-            ${alert.message}
-            <div class="timestamp">${new Date(alert.timestamp).toLocaleString()}</div>
-          `;
-          alertList.appendChild(div);
-        });
-
-      } catch (err) {
-        console.error('Error loading alerts:', err);
-        alert('Could not load alerts. Make sure the backend is running on port 5500.');
-      }
+      alerts.forEach(a => {
+        const div = document.createElement("div");
+        div.className = "alert";
+        div.textContent = `${a.timestamp.split("T")[0]} — ${a.message}`;
+        list.appendChild(div);
+      });
     }
-
     loadAlerts();
   </script>
 </body>
